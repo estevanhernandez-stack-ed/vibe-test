@@ -29,7 +29,11 @@ export interface DenominatorCheckResult {
   actual_source_files: number;
   coverage_ratio: number;
   missing_files: string[];
-  /** Whether our inputs had zero source files (makes ratio undefined). */
+  /**
+   * True when the scanner found zero source files. Nothing was measured
+   * against anything, so the result is neither honest nor cherry-picked:
+   * consumers must not report an indeterminate denominator as honest.
+   */
   indeterminate: boolean;
 }
 
@@ -49,7 +53,7 @@ export function checkDenominator(input: DenominatorCheckInput): DenominatorCheck
       is_cherry_picked: false,
       reported_files: reportedCount,
       actual_source_files: 0,
-      coverage_ratio: 1,
+      coverage_ratio: 0,
       missing_files: [],
       indeterminate: true,
     };

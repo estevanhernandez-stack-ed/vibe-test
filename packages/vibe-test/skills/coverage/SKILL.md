@@ -83,7 +83,7 @@ Surface at most ONE anchored complement announcement per invocation. Dynamic dis
    - `package.json` → `scripts["coverage"]`
    - `package.json` → `scripts["test"]` with `--coverage` already present
    - Fallback: reconstruct default (`vitest run --coverage` / `jest --coverage`)
-4. Build `actualSourceFiles` from `inventory.scanned_files` filtered to testable sources (exclude `node_modules`, `dist`, test files themselves).
+4. Build `actualSourceFiles` from `inventory.scanned_files` filtered to testable sources (exclude `node_modules`, `dist`, test files themselves). Single-file components (`.vue`, `.svelte`) are in `scanned_files` and stay in the denominator.
 
 ### Step 4 — Propose adaptation (never silent modification)
 
@@ -116,7 +116,9 @@ If coverage fails outright (child process crashes, command missing): attach a `h
 - Emit finding: `category: 'cherry-picked-denominator'`, `severity: 'high'`, rationale naming reported-vs-actual count + list of `missing_files` (truncated to 10 for the banner).
 - `example_pattern` shows the minimal-diff fix tailored to framework.
 
-If `is_cherry_picked === false` but the builder declined adaptation earlier: note this in the banner as *"Denominator honest via c8 --all fallback — no config change applied."*. The adapter diff is stashed in the JSON sidecar for future reference.
+When `coverage.denominator.indeterminate` is `true` (the scanner found zero source files): the denominator is neither honest nor cherry-picked, it is unknown. Say so in the banner (*"Denominator indeterminate: the scanner found no source files to measure against."*), never render it as honest, and expect the sidecar to write `denominator_honest: false`.
+
+If `is_cherry_picked === false` and `indeterminate === false` but the builder declined adaptation earlier: note this in the banner as *"Denominator honest via c8 --all fallback — no config change applied."*. The adapter diff is stashed in the JSON sidecar for future reference.
 
 ### Step 6 — Compute weighted score + per-level breakdown
 

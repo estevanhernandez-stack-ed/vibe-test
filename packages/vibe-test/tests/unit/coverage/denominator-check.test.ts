@@ -35,6 +35,8 @@ describe('denominator-check', () => {
     });
     expect(res.indeterminate).toBe(true);
     expect(res.is_cherry_picked).toBe(false);
+    // Review PT-2: zero source files must not read as "100% of source measured".
+    expect(res.coverage_ratio).toBe(0);
   });
 
   it('tolerates absolute-vs-relative path mismatches via suffix match', () => {

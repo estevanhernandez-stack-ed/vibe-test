@@ -116,6 +116,17 @@ describe('json-renderer', () => {
     expect(payload.passes_tier_threshold).toBe(false);
   });
 
+  // Review PT-2: zero source files is indeterminate, never reported as honest.
+  it('coverage sidecar does not claim honesty for an indeterminate denominator (zero source files)', async () => {
+    const r = createReportObject({ command: 'coverage', repo_root: dir });
+    r.score = SCORE_ABOVE_THRESHOLD;
+    r.denominator = checkDenominator({ reportedFiles: [], actualSourceFiles: [] });
+    expect(r.denominator.indeterminate).toBe(true);
+    const payload = (await renderJson({ report: r, repoRoot: dir })).payload;
+    expect(payload.denominator_honest).toBe(false);
+    expect(payload.passes_tier_threshold).toBe(false);
+  });
+
   it('serializeReport returns stable JSON text', () => {
     const r = createReportObject({ command: 'coverage', repo_root: '/x' });
     const out = serializeReport(r);
