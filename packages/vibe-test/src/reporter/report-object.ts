@@ -7,6 +7,7 @@
  */
 
 import type { AppType, Tier, TestLevel } from '../state/project-state.js';
+import type { DenominatorCheckResult } from '../coverage/denominator-check.js';
 
 export type CommandName =
   | 'audit'
@@ -63,6 +64,14 @@ export interface ReportObject {
   };
   classification: ReportClassification | null;
   score: ReportScore | null;
+  /**
+   * Result of the denominator-honesty check for this run (`coverage.denominator`
+   * from `runCoverage()`). Internal carrier, not written to disk as-is: the JSON
+   * renderer derives the coverage sidecar's `denominator_honest` from it. Absent
+   * or null means no check result was attached, and the sidecar does not claim
+   * an honest denominator.
+   */
+  denominator?: DenominatorCheckResult | null;
   findings: Finding[];
   actions_taken: Action[];
   deferrals: Deferral[];

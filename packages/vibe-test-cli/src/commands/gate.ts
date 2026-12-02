@@ -3,7 +3,8 @@
  *
  * Exit codes per spec Component Areas > Gate:
  *   0 — pass (weighted score ≥ tier threshold, no harness breaks)
- *   1 — threshold breach (real failure to investigate)
+ *   1 — threshold breach, or a cherry-picked coverage denominator at any score
+ *       (real failure to investigate)
  *   2 — tool error (config / spawn / parse — not a real test failure)
  *
  * In CI mode (`GITHUB_ACTIONS=true` OR `--ci`):
@@ -75,8 +76,10 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     return { exitCode: 2, passed: false, weightedScore: null, threshold: null };
   }
 
-  // Harness-break detection — denominator cherry-picking is a tool-error class break.
-  if (coverageResult.denominator.is_cherry_picked) {
+  // Harness-break detection — a cherry-picked denominator fails the gate below,
+  // whatever the score.
+  const cherryPicked = coverageResult.denominator.is_cherry_picked;
+  if (cherryPicked) {
     emitWarning(
       `gate: coverage denominator cherry-picked — reported=${coverageResult.denominator.reported_files}, actual=${coverageResult.denominator.actual_source_files}`,
       ctx,
@@ -102,7 +105,7 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     tier,
   });
 
-  const passed = score.passes;
+  const passed = score.passes && !cherryPicked;
   const exitCode = passed ? 0 : 1;
 
   // Step summary (markdown for CI-side visibility).
@@ -124,10 +127,18 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
       ctx,
     );
   } else {
-    emitError(
-      `gate failed: weighted score ${score.score.toFixed(1)} < threshold ${score.threshold} for tier ${tier}`,
-      ctx,
-    );
+    if (cherryPicked) {
+      emitError(
+        `gate failed: coverage denominator cherry-picked — ${coverageResult.denominator.reported_files} reported vs ${coverageResult.denominator.actual_source_files} source files; weighted score ${score.score.toFixed(1)} is not trusted`,
+        ctx,
+      );
+    }
+    if (!score.passes) {
+      emitError(
+        `gate failed: weighted score ${score.score.toFixed(1)} < threshold ${score.threshold} for tier ${tier}`,
+        ctx,
+      );
+    }
   }
 
   // Local diagnostic banner (non-CI gets a bit more prose).
@@ -135,7 +146,12 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     process.stdout.write(
       `\nGate result: ${passed ? 'PASS' : 'FAIL'} (score ${score.score.toFixed(1)} vs threshold ${score.threshold})\n`,
     );
-    if (!passed) {
+    if (cherryPicked) {
+      process.stdout.write(
+        `Coverage denominator is cherry-picked: the coverage report measured ${coverageResult.denominator.reported_files} file(s) against ${coverageResult.denominator.actual_source_files} source file(s). The gate fails until every source file is in the denominator.\n`,
+      );
+    }
+    if (!score.passes) {
       process.stdout.write(
         `What it would take to pass: lift weighted score by ${(score.threshold - score.score).toFixed(1)} points. Run \`/vibe-test:audit\` for per-level gap rationale, or \`/vibe-test:generate\` to start closing the gap.\n`,
       );
