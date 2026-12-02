@@ -112,7 +112,7 @@ export async function runCoverageCommand(options: CoverageCommandOptions = {}): 
     process.stdout.write(`  (no coverage summary returned by c8)\n`);
   }
   process.stdout.write(
-    `  denominator: reported=${result.denominator.reported_files} actual=${result.denominator.actual_source_files} cherry_picked=${result.denominator.is_cherry_picked}\n`,
+    `  denominator: reported=${result.denominator.reported_files} actual=${result.denominator.actual_source_files} cherry_picked=${result.denominator.is_cherry_picked}${result.denominator.indeterminate ? ' indeterminate=true (scanner found zero source files; not an honest denominator)' : ''}\n`,
   );
 
   emitNotice(

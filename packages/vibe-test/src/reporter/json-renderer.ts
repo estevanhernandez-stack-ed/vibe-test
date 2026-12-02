@@ -39,12 +39,12 @@ const COMMAND_TO_SCHEMA: Partial<Record<CommandName, SchemaName>> = {
 
 /**
  * The denominator is honest only when a denominator-check result is attached to
- * the report and it is not cherry-picked. No attached result is not a claim of
- * honesty.
+ * the report and it is neither cherry-picked nor indeterminate (zero source
+ * files found). No attached result is not a claim of honesty.
  */
 function denominatorHonest(report: ReportObject): boolean {
   const d = report.denominator;
-  return d != null && d.is_cherry_picked === false;
+  return d != null && d.is_cherry_picked === false && d.indeterminate !== true;
 }
 
 /** Translate the full ReportObject into the per-command schema shape. */

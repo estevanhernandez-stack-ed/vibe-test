@@ -33,29 +33,44 @@ export interface Inventory {
   test_frameworks: string[];
   /** Paths of detected test files. */
   existing_test_files: string[];
-  /** Fully scanned source files (paths only). */
+  /**
+   * Source files (paths only): the denominator's source of truth. Holds every
+   * parsed source file, then single-file components (.vue, .svelte), which
+   * count as source but are not parsed for routes, components or models.
+   */
   scanned_files: string[];
   /** Files the walker could not parse. */
   parse_errors: string[];
 }
 
+/** Ignored by bare name at every depth. */
 const DEFAULT_IGNORES = new Set([
   'node_modules',
-  'dist',
-  'build',
   '.next',
   '.nuxt',
   '.svelte-kit',
-  'coverage',
   '.turbo',
   '.git',
   '.vibe-test',
   '.vibe-doc',
   '.vibe-sec',
   '.cache',
-  'out',
   'storybook-static',
 ]);
+
+/**
+ * Build-output folder names. Ignored only at the scan root and at a package
+ * root (a folder holding a `package.json`). Deeper in the tree they are
+ * ordinary source folders (`src/coverage/`, `src/build/`, `src/out/`), and
+ * dropping them there hides source from the denominator.
+ */
+const OUTPUT_DIR_NAMES = new Set(['dist', 'build', 'coverage', 'out']);
+
+/**
+ * Single-file components. Counted as source files so the denominator sees
+ * them; never handed to the TS/JS parser.
+ */
+const COUNTED_ONLY_EXTENSIONS: readonly string[] = ['.vue', '.svelte'];
 
 const TEST_FILE_PATTERNS: RegExp[] = [
   /\.test\.(ts|tsx|js|jsx|mjs|cjs)$/,
@@ -70,6 +85,10 @@ function isTestFile(relPath: string): boolean {
 
 function isSupported(filePath: string): boolean {
   return SUPPORTED_EXTENSIONS.some((ext) => filePath.endsWith(ext));
+}
+
+function isCountedOnly(filePath: string): boolean {
+  return COUNTED_ONLY_EXTENSIONS.some((ext) => filePath.endsWith(ext));
 }
 
 /**
@@ -99,24 +118,27 @@ function matchesScope(relPath: string, glob: string | null | undefined): boolean
 
 async function walkDirectory(root: string): Promise<string[]> {
   const all: string[] = [];
-  async function recur(current: string): Promise<void> {
+  async function recur(current: string, isScanRoot: boolean): Promise<void> {
     let entries;
     try {
       entries = await fs.readdir(current, { withFileTypes: true });
     } catch {
       return;
     }
+    const atPackageRoot =
+      isScanRoot || entries.some((e) => e.isFile() && e.name === 'package.json');
     for (const entry of entries) {
       if (DEFAULT_IGNORES.has(entry.name)) continue;
+      if (atPackageRoot && OUTPUT_DIR_NAMES.has(entry.name)) continue;
       const full = join(current, entry.name);
       if (entry.isDirectory()) {
-        await recur(full);
+        await recur(full, false);
       } else if (entry.isFile()) {
         all.push(full);
       }
     }
   }
-  await recur(root);
+  await recur(root, true);
   return all;
 }
 
@@ -137,6 +159,7 @@ export async function scan(
   const allPaths = await walker(rootPath);
 
   const sources: string[] = [];
+  const countedOnly: string[] = [];
   const testFiles: string[] = [];
   const prismaOrSql: string[] = [];
   for (const abs of allPaths) {
@@ -144,6 +167,10 @@ export async function scan(
     if (!matchesScope(rel, scopeGlob ?? null)) continue;
     if (abs.endsWith('.prisma') || abs.endsWith('.sql')) {
       prismaOrSql.push(abs);
+      continue;
+    }
+    if (isCountedOnly(abs)) {
+      countedOnly.push(abs);
       continue;
     }
     if (!isSupported(abs)) continue;
@@ -194,7 +221,7 @@ export async function scan(
     integrations,
     test_frameworks: detection.test,
     existing_test_files: testFiles,
-    scanned_files: sources,
+    scanned_files: [...sources, ...countedOnly],
     parse_errors: parseErrors,
   };
   return inventory;

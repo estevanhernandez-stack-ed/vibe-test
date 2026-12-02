@@ -98,6 +98,31 @@ describe('CLI: gate verdict reacts to a cherry-picked denominator', () => {
     expect(out.text()).not.toMatch(/gate passed/);
   });
 
+  it('fails (exit 1) with its own error when the denominator is indeterminate (zero source files) and the score clears the threshold', async () => {
+    const indeterminate = coverageResult(false);
+    indeterminate.denominator = {
+      is_cherry_picked: false,
+      reported_files: 0,
+      actual_source_files: 0,
+      coverage_ratio: 0,
+      missing_files: [],
+      indeterminate: true,
+    };
+    runCoverageMock.mockResolvedValue(indeterminate);
+    const out = captureOutput();
+    let result;
+    try {
+      result = await runGateCommand({ cwd: tmp, ci: true, tier: 'internal' });
+    } finally {
+      out.restore();
+    }
+    expect(result.weightedScore).toBe(95);
+    expect(result.passed).toBe(false);
+    expect(result.exitCode).toBe(1);
+    expect(out.text()).toMatch(/::error::gate failed: coverage denominator indeterminate/);
+    expect(out.text()).not.toMatch(/gate passed/);
+  });
+
   it('still passes (exit 0) when the denominator is honest and the score clears the threshold', async () => {
     runCoverageMock.mockResolvedValue(coverageResult(false));
     const out = captureOutput();

@@ -3,8 +3,8 @@
  *
  * Exit codes per spec Component Areas > Gate:
  *   0 — pass (weighted score ≥ tier threshold, no harness breaks)
- *   1 — threshold breach, or a cherry-picked coverage denominator at any score
- *       (real failure to investigate)
+ *   1 — threshold breach, or a cherry-picked or indeterminate coverage
+ *       denominator at any score (real failure to investigate)
  *   2 — tool error (config / spawn / parse — not a real test failure)
  *
  * In CI mode (`GITHUB_ACTIONS=true` OR `--ci`):
@@ -105,7 +105,9 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     tier,
   });
 
-  const passed = score.passes && !cherryPicked;
+  // Zero source files found: the denominator is indeterminate, not honest.
+  const indeterminate = coverageResult.denominator.indeterminate === true;
+  const passed = score.passes && !cherryPicked && !indeterminate;
   const exitCode = passed ? 0 : 1;
 
   // Step summary (markdown for CI-side visibility).
@@ -133,6 +135,12 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
         ctx,
       );
     }
+    if (indeterminate) {
+      emitError(
+        `gate failed: coverage denominator indeterminate — the scanner found zero source files; weighted score ${score.score.toFixed(1)} is not trusted`,
+        ctx,
+      );
+    }
     if (!score.passes) {
       emitError(
         `gate failed: weighted score ${score.score.toFixed(1)} < threshold ${score.threshold} for tier ${tier}`,
@@ -149,6 +157,11 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     if (cherryPicked) {
       process.stdout.write(
         `Coverage denominator is cherry-picked: the coverage report measured ${coverageResult.denominator.reported_files} file(s) against ${coverageResult.denominator.actual_source_files} source file(s). The gate fails until every source file is in the denominator.\n`,
+      );
+    }
+    if (indeterminate) {
+      process.stdout.write(
+        `Coverage denominator is indeterminate: the scanner found zero source files, so the score was measured against nothing. The gate fails until the scanner can see the project's source.\n`,
       );
     }
     if (!score.passes) {
