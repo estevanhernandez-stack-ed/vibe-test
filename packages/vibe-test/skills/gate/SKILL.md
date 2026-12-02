@@ -88,12 +88,14 @@ Attach the resulting classification to the ReportObject.
 
 #### 2b — Coverage state (Ga1 — Pattern #16 shaping prereq)
 
-1. Try to read `<repo>/.vibe-test/state/coverage.json`. If present AND `measured_at` is within 1h AND commit_hash matches current HEAD:
+1. Try to read `<repo>/.vibe-test/state/coverage.json`. If present AND `measured_at` is within 1h:
    - Extract `per_level`, `weighted_score`, `denominator_honest`.
    - Record `coverage_state_source: 'reused'`.
+   - Reuse requires only the 1h freshness window. The coverage writer records no commit hash, so there is no HEAD comparison to make.
 2. If absent or stale:
    - Invoke `runCoverage({framework, cwd, adapterAccepted: <cached decline or null>, actualSourceFiles, c8TestCommand})` with the builder's most recent adapter decision (read from `.vibe-test/state.json.coverage_adapter_declined`). Do NOT prompt for adaptation in gate mode — gate is the decision surface, not the measurement surface. If the adapter has never been proposed, fall back to `c8 --all`.
    - Parse `per_level` from output (Tessl-deferred if present).
+   - Set `denominator_honest` from the run: `false` when `coverage.denominator.is_cherry_picked` is `true`.
    - Record `coverage_state_source: 'fresh-run'`.
 3. If coverage fails outright (child process error): exit 2 ("tool error") with a clear message. Do NOT conflate tool errors with threshold breaches.
 
@@ -107,11 +109,12 @@ Call `computeWeightedScore({perLevel, applicability, tier})` using:
 
 The result: `{score, threshold, passes, contributions}`.
 
-The verdict is a function of `passes`:
+The verdict is a function of `passes` and `denominator_honest` (Step 2b). **`denominator_honest: false` fails the gate.** A score measured over a cherry-picked denominator is not a pass at any tier, whatever the number: exit 1, with its own message.
 
 | Verdict | Exit code | Stdout (CI mode) | Banner (local mode) |
 |---------|-----------|------------------|---------------------|
-| `passes === true` | **0** | `::notice::Vibe Test gate passed — {score} ≥ {threshold} ({tier})` | Green PASS section with score + threshold + tier |
+| `passes === true` AND `denominator_honest === true` | **0** | `::notice::Vibe Test gate passed — {score} ≥ {threshold} ({tier})` | Green PASS section with score + threshold + tier |
+| `denominator_honest === false` (any score) | **1** | `::error::Vibe Test gate failed — coverage denominator is cherry-picked; {score} is not trusted ({tier})` | Red BELOW section naming the cherry-picked denominator + pointer to `/vibe-test:coverage` |
 | `passes === false` | **1** | `::error::Vibe Test gate failed — {score} < {threshold} ({tier})` | Red BELOW section + "what would it take to pass" prescription |
 | Tool error (coverage failed / tier undetectable / classification crash) | **2** | `::error::Vibe Test gate tool error — {reason}` | Red "tool error" section + pointer to `/vibe-test:fix` |
 

@@ -37,6 +37,16 @@ const COMMAND_TO_SCHEMA: Partial<Record<CommandName, SchemaName>> = {
   generate: 'generate-state',
 };
 
+/**
+ * The denominator is honest only when a denominator-check result is attached to
+ * the report and it is not cherry-picked. No attached result is not a claim of
+ * honesty.
+ */
+function denominatorHonest(report: ReportObject): boolean {
+  const d = report.denominator;
+  return d != null && d.is_cherry_picked === false;
+}
+
 /** Translate the full ReportObject into the per-command schema shape. */
 function payloadForSchema(report: ReportObject, schema: SchemaName | null): Record<string, unknown> {
   const base: Record<string, unknown> = {
@@ -55,14 +65,16 @@ function payloadForSchema(report: ReportObject, schema: SchemaName | null): Reco
   }
   if (schema === 'coverage-state') {
     const s = report.score;
+    const honest = denominatorHonest(report);
     return {
       ...base,
       measured_at: report.timestamp,
-      denominator_honest: true,
+      denominator_honest: honest,
       per_level: s?.per_level ?? undefined,
       weighted_score: s?.current ?? undefined,
       tier_threshold: s?.target ?? undefined,
-      passes_tier_threshold: s ? s.current >= s.target : undefined,
+      // A score over a cherry-picked denominator is never a pass.
+      passes_tier_threshold: s ? honest && s.current >= s.target : undefined,
     };
   }
   if (schema === 'generate-state') {

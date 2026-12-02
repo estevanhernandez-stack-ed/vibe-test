@@ -14,8 +14,8 @@ Read `skills/gate/SKILL.md` and follow it end to end. The gate command:
 3. Pattern #13: announces `superpowers:verification-before-completion` for co-invoke contract — gate owns tier-threshold call; discipline skill owns per-task completion call. Explicitly no double verification.
 4. Ga1 state resolution (Pattern #16 shaping prereq):
    - Audit-state fresh (<24h) → reuse; otherwise do a lightweight inline scan + classify (NOT a full audit).
-   - Coverage-state fresh (<1h AND commit_hash matches current HEAD) → reuse; otherwise run coverage non-interactively (no adapter prompt — gate is decision, not measurement).
-5. Ga1 verdict: calls `computeWeightedScore({perLevel, applicability, tier})` with the locked formula. Exit codes: 0 (pass), 1 (threshold breach), 2 (tool error — e.g., coverage run crashed, classification failed). `--dry-run` computes + renders but exits 0; real verdict lives in `gate.json.would_exit`.
+   - Coverage-state fresh (<1h; the writer records no commit hash, so freshness is the only reuse condition) → reuse; otherwise run coverage non-interactively (no adapter prompt — gate is decision, not measurement).
+5. Ga1 verdict: calls `computeWeightedScore({perLevel, applicability, tier})` with the locked formula. Exit codes: 0 (pass), 1 (threshold breach, or `denominator_honest: false` at any score), 2 (tool error — e.g., coverage run crashed, classification failed). `--dry-run` computes + renders but exits 0; real verdict lives in `gate.json.would_exit`.
 6. Ga2 local-mode "what would it take to pass" guidance: for each applicable test level, computes marginal contribution if that level rose to 100%; sorts by highest marginal contribution per effort unit (smoke < behavioral < edge < integration). Top 3 shown with exact math.
 7. Ga3 verification co-invoke: when `superpowers:verification-before-completion` is in available-skills AND verdict is PASS, announces the co-invoke. Skipped on FAIL or tool error (don't verify incomplete work).
 8. Three output views — mode-dependent:

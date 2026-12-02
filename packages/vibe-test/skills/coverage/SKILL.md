@@ -135,6 +135,7 @@ Build the `ReportObject` via `createReportObject({command: 'coverage', plugin_ve
 
 - `classification` — carry forward from audit-state if present; otherwise synthesize a minimal `{app_type: 'spa' | ..., tier: 'public-facing', modifiers: [], confidence: 0.5}` placeholder. The banner renders "classification pulled from audit" vs "default" in the dim section.
 - `score` — from Step 6. Includes current + target + per-level.
+- `denominator` — the `coverage.denominator` object from `runCoverage()` (Step 5), verbatim. The JSON sidecar derives `denominator_honest` and `passes_tier_threshold` from it: a cherry-picked denominator writes `denominator_honest: false` and is never a pass, whatever the score. A report with no `denominator` attached also writes `false`.
 - `findings` — cherry-picked-denominator finding if detected; harness-break finding if coverage failed to run.
 - `actions_taken` — record what actually happened: `{kind: 'write', description: 'applied vitest coverage-all adapter', target: 'vitest.config.ts'}` OR `{kind: 'other', description: 'fell back to c8 --all', target: null}`.
 - `deferrals` — the Pattern #13 matches from Step 2 (verbatim deferral_contract prose).
