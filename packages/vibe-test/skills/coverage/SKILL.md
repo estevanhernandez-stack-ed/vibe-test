@@ -83,7 +83,7 @@ Surface at most ONE anchored complement announcement per invocation. Dynamic dis
    - `package.json` → `scripts["coverage"]`
    - `package.json` → `scripts["test"]` with `--coverage` already present
    - Fallback: reconstruct default (`vitest run --coverage` / `jest --coverage`)
-4. Build `actualSourceFiles` from `inventory.scanned_files` filtered to testable sources (exclude `node_modules`, `dist`, test files themselves).
+4. Build `actualSourceFiles` from `inventory.scanned_files` filtered to testable sources (exclude `node_modules`, `dist`, test files themselves). Single-file components (`.vue`, `.svelte`) are in `scanned_files` and stay in the denominator.
 
 ### Step 4 — Propose adaptation (never silent modification)
 
@@ -116,7 +116,9 @@ If coverage fails outright (child process crashes, command missing): attach a `h
 - Emit finding: `category: 'cherry-picked-denominator'`, `severity: 'high'`, rationale naming reported-vs-actual count + list of `missing_files` (truncated to 10 for the banner).
 - `example_pattern` shows the minimal-diff fix tailored to framework.
 
-If `is_cherry_picked === false` but the builder declined adaptation earlier: note this in the banner as *"Denominator honest via c8 --all fallback — no config change applied."*. The adapter diff is stashed in the JSON sidecar for future reference.
+When `coverage.denominator.indeterminate` is `true` (the scanner found zero source files): the denominator is neither honest nor cherry-picked, it is unknown. Say so in the banner (*"Denominator indeterminate: the scanner found no source files to measure against."*), never render it as honest, and expect the sidecar to write `denominator_honest: false`.
+
+If `is_cherry_picked === false` and `indeterminate === false` but the builder declined adaptation earlier: note this in the banner as *"Denominator honest via c8 --all fallback — no config change applied."*. The adapter diff is stashed in the JSON sidecar for future reference.
 
 ### Step 6 — Compute weighted score + per-level breakdown
 
@@ -135,6 +137,7 @@ Build the `ReportObject` via `createReportObject({command: 'coverage', plugin_ve
 
 - `classification` — carry forward from audit-state if present; otherwise synthesize a minimal `{app_type: 'spa' | ..., tier: 'public-facing', modifiers: [], confidence: 0.5}` placeholder. The banner renders "classification pulled from audit" vs "default" in the dim section.
 - `score` — from Step 6. Includes current + target + per-level.
+- `denominator` — the `coverage.denominator` object from `runCoverage()` (Step 5), verbatim. The JSON sidecar derives `denominator_honest` and `passes_tier_threshold` from it: a cherry-picked denominator writes `denominator_honest: false` and is never a pass, whatever the score. A report with no `denominator` attached also writes `false`.
 - `findings` — cherry-picked-denominator finding if detected; harness-break finding if coverage failed to run.
 - `actions_taken` — record what actually happened: `{kind: 'write', description: 'applied vitest coverage-all adapter', target: 'vitest.config.ts'}` OR `{kind: 'other', description: 'fell back to c8 --all', target: null}`.
 - `deferrals` — the Pattern #13 matches from Step 2 (verbatim deferral_contract prose).
