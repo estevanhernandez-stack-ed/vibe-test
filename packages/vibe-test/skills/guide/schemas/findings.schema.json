@@ -2,49 +2,72 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://vibe-plugins.626labs.com/schemas/vibe-test/findings.schema.json",
   "title": "Vibe Sec Findings (consumed by Vibe Test)",
-  "description": "Schema for entries in <project>/.vibe-sec/state/findings.jsonl that Vibe Test reads for security-aware generation prioritization (EC5). Owned by Vibe Sec; replicated here for validator availability.",
+  "description": "Schema for one line of <project>/.vibe-sec/state/findings.jsonl, which Vibe Test reads for security-aware prioritization (EC5). Owned and written by Vibe Sec (its `Finding` record in src/state/findings.ts); replicated here so Vibe Test can validate what it reads. Required lists only fields Vibe Sec always writes; additional properties are allowed so Vibe Sec can add fields. Checked against real Vibe Sec output in tests/integration/vibe-sec-findings-contract.test.ts.",
   "type": "object",
-  "required": ["schema_version", "timestamp", "finding_id", "severity", "surface"],
+  "required": [
+    "schema_version",
+    "id",
+    "created_at",
+    "primary_concern",
+    "severity_base",
+    "severity_tier_adjusted",
+    "finding_type",
+    "title"
+  ],
   "additionalProperties": true,
   "properties": {
     "schema_version": { "type": "integer", "const": 1 },
-    "timestamp": { "type": "string", "format": "date-time" },
-    "plugin_version": { "type": "string" },
-    "finding_id": { "type": "string" },
-    "severity": {
+    "id": {
       "type": "string",
-      "enum": ["critical", "high", "medium", "low", "info"]
+      "minLength": 1,
+      "description": "Finding id, for example `auth-002`. Stable within one Vibe Sec run; a re-detected finding reuses its id and the last line wins."
     },
-    "category": {
+    "created_at": { "type": "string", "format": "date-time" },
+    "primary_concern": {
       "type": "string",
-      "enum": [
-        "secret-leak",
-        "missing-auth-check",
-        "missing-input-validation",
-        "missing-authz-check",
-        "cve",
-        "cors-misconfig",
-        "dependency-risk",
-        "logging-leak"
-      ]
+      "description": "Exactly one Vibe Sec concern. Today: dependency-cve, secret-detection, owasp-survey, crypto-pii, config-posture, supply-chain, rate-limiting, auth-model, threat-model, tier-thresholds, license-compliance, data-posture. Not an enum here: Vibe Sec adds concerns over time."
     },
+    "secondary_concerns": { "type": "array", "items": { "type": "string" } },
+    "owasp_2021": { "type": ["string", "null"] },
+    "owasp_2025": { "type": ["string", "null"] },
+    "cwe": { "type": ["string", "null"] },
+    "severity_base": {
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low"]
+    },
+    "severity_tier_adjusted": {
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low"],
+      "description": "Severity after Vibe Sec's tier scaling. This is the severity Vibe Test ranks on."
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
     "surface": {
-      "type": "object",
-      "required": ["kind", "identifier"],
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": ["route", "component", "model", "middleware", "function", "file"]
-        },
-        "identifier": { "type": "string" },
-        "file_path": { "type": "string" },
-        "line": { "type": "integer" }
-      }
+      "type": ["string", "null"],
+      "description": "What the finding is about, as a plain string, or null when the finding has no surface (most do not). For route findings it is the route path as Vibe Sec recorded it, for example `/api/admin/users/:id`; Vibe Sec 0.10 writes the path without the HTTP method. Other detectors write a table name, a `Model.operation` pair, a parameter name or `package@version`. Use `file` and `line` to locate it in the repo."
     },
-    "remediation": { "type": "string" },
-    "test_hint": {
-      "type": "string",
-      "description": "Suggested test shape Vibe Test should elevate when this finding is present."
-    }
+    "finding_type": { "type": "string" },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "file": { "type": ["string", "null"] },
+    "line": { "type": ["integer", "null"] },
+    "tier": { "type": "string" },
+    "tier_scaling_at_current_tier": { "type": "number" },
+    "fix_class": { "type": "string" },
+    "fix_ref": { "type": ["string", "null"] },
+    "test_recommendation": {
+      "type": ["string", "null"],
+      "description": "Vibe Sec's suggested test for this finding, when it has one, for example `behavioral test: non-admin access returns 403`."
+    },
+    "priority_elevation": { "type": ["string", "null"] },
+    "expected_behavior": { "type": ["string", "null"] },
+    "epss_score": { "type": ["number", "null"] },
+    "kev_listed": { "type": "boolean" },
+    "suppressed": {
+      "type": "boolean",
+      "description": "True when the finding is suppressed in Vibe Sec."
+    },
+    "suppressed_reason": { "type": ["string", "null"] },
+    "tool_of_record": { "type": "string" },
+    "references": { "type": "array", "items": { "type": "string" } }
   }
 }

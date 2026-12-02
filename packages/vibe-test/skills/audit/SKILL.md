@@ -61,7 +61,7 @@ Parse [`../guide/references/plays-well-with.md`](../guide/references/plays-well-
 Complements relevant to audit:
 
 - **vibe-doc** — co-author `docs/TESTING.md`. Opt-in per run; don't auto-invoke.
-- **vibe-sec** — read `.vibe-sec/state/findings.jsonl` before classification; elevate matching surfaces' priority in the gap ranking. Two-way handshake: audit writes `covered-surfaces.json` at exit.
+- **vibe-sec** — read `.vibe-sec/state/findings.jsonl` before classification; elevate matching surfaces' priority in the gap ranking. Each line is one vibe-sec finding (contract: [`../guide/schemas/findings.schema.json`](../guide/schemas/findings.schema.json)). Key on the fields vibe-sec writes: `primary_concern` (the security concern, e.g. `auth-model`), `surface` (a plain string or `null`; for a route finding it is the route path, e.g. `/api/admin/users/:id`; if a line carries a leading HTTP method, as in `DELETE /api/admin/users/:id`, match on the path part), `file` and `line` (where it is), and `severity_tier_adjusted` (rank on this one, not `severity_base`). There is no `category`, `finding_id`, `severity` or `timestamp` field. If the file is present but a line is not valid JSON or does not match the schema: say *"vibe-sec findings present but unreadable"* in the banner with the count of unreadable lines, use the lines that did validate, and continue. Never skip them silently. Two-way handshake: audit writes `covered-surfaces.json` at exit.
 - **playwright** — if the repo is UI-heavy, the E2E deferral at generate time is relevant; announce once at audit so the builder can plan.
 
 Surface at most ONE anchored complement announcement per invocation. If multiple are present, pick the tightest match (vibe-sec > vibe-doc > playwright for audit).
