@@ -2,5 +2,6 @@
   "name": "vibe-test",
   "version": "0.4.1",
   "description": "Test analyzer and generator for vibe-coded apps. Classifies your app by type and maturity tier, audits existing coverage honestly (no cherry-picked denominators), and generates the tests that actually matter proportional to deployment risk.",
-  "author": {"name": "626Labs LLC"}
+  "author": {"name": "626Labs LLC"},
+  "license": "MIT"
 }
