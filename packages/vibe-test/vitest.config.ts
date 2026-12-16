@@ -9,7 +9,7 @@ export default defineConfig({
       provider: 'v8',
       all: true,
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/cli/**', 'src/runtime/**', 'src/generator/**', 'src/handoff/**'],
+      exclude: ['src/**/*.test.ts'],
     },
   },
 });

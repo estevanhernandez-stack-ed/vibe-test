@@ -4,7 +4,7 @@
  *
  * Routes deterministic subcommands (audit, coverage, gate, posture) to the
  * corresponding command modules. Generate / fix require LLM reasoning and
- * are explicitly plugin-only in v0.2 — they exit 2 with a clear message.
+ * are plugin-only — they exit 2 with a clear message.
  *
  * CI mode: any command auto-detects `GITHUB_ACTIONS=true` (or accepts `--ci`)
  * and emits annotation lines via `src/stdout-protocol.ts`.
@@ -12,13 +12,15 @@
 
 import { Command } from 'commander';
 
+import { version } from '../package.json';
+
 import { runAuditCommand } from './commands/audit.js';
 import { runCoverageCommand } from './commands/coverage.js';
 import { runGateCommand } from './commands/gate.js';
 import { runPostureCommand } from './commands/posture.js';
 
 const PLUGIN_ONLY_MESSAGE =
-  '`generate` and `fix` require an LLM and are plugin-only in v0.2. Run `/vibe-test:generate` inside Claude Code, or wait for v0.3 headless mode (ANTHROPIC_API_KEY).';
+  '`generate` and `fix` need Claude and run only in the plugin. Run `/vibe-test:generate` or `/vibe-test:fix` inside Claude Code.';
 
 export interface RunCliInput {
   argv?: string[];
@@ -33,7 +35,7 @@ export async function runCli(input: RunCliInput = {}): Promise<number> {
   program
     .name('vibe-test')
     .description('Vibe Test CLI — deterministic audit / coverage / gate / posture for CI.')
-    .version('0.2.0')
+    .version(version)
     .exitOverride();
 
   program
@@ -50,11 +52,11 @@ export async function runCli(input: RunCliInput = {}): Promise<number> {
 
   program
     .command('coverage')
-    .description('Run c8 --all over the project test command. Deterministic, no adaptation prompt.')
+    .description('Measure line coverage over all source files. Changes no project config.')
     .option('--out <dir>', 'output directory for json sidecar (default: docs/vibe-test/)')
     .option('--cwd <dir>', 'project root (default: process.cwd())')
     .option('--ci', 'force CI annotation mode')
-    .option('--test-command <cmd>', 'override the test command c8 wraps (default: npm test)')
+    .option('--test-command <cmd>', 'the test command to measure (default: npm test)')
     .action(async (opts) => {
       const result = await runCoverageCommand(opts);
       resolvedExitCode = result.exitCode;
@@ -63,12 +65,12 @@ export async function runCli(input: RunCliInput = {}): Promise<number> {
   program
     .command('gate')
     .description(
-      'Audit + coverage + threshold check. Exit 0 pass, 1 threshold breach, 2 tool error. Emits GH Actions annotations under --ci or GITHUB_ACTIONS=true.',
+      'Coverage + threshold check. Exit 0 pass, 1 fail, 2 no verdict (coverage could not be measured). Emits GH Actions annotations under --ci or GITHUB_ACTIONS=true.',
     )
     .option('--cwd <dir>', 'project root (default: process.cwd())')
     .option('--ci', 'force CI annotation mode')
-    .option('--tier <tier>', 'override tier threshold (prototype|internal|public-facing|customer-facing-saas|regulated)')
-    .option('--test-command <cmd>', 'override the test command c8 wraps')
+    .option('--tier <tier>', 'override tier threshold (prototype|internal|public-facing|customer-facing-saas|regulated; default: internal)')
+    .option('--test-command <cmd>', 'the test command to measure (default: npm test)')
     .action(async (opts) => {
       const result = await runGateCommand(opts);
       resolvedExitCode = result.exitCode;
@@ -86,7 +88,7 @@ export async function runCli(input: RunCliInput = {}): Promise<number> {
 
   program
     .command('generate')
-    .description('(plugin-only in v0.2) Generate tests for audit gaps. Use /vibe-test:generate in Claude Code.')
+    .description('(plugin-only) Generate tests for audit gaps. Use /vibe-test:generate in Claude Code.')
     .allowUnknownOption(true)
     .action(() => {
       process.stderr.write(`vibe-test: ${PLUGIN_ONLY_MESSAGE}\n`);
@@ -95,7 +97,7 @@ export async function runCli(input: RunCliInput = {}): Promise<number> {
 
   program
     .command('fix')
-    .description('(plugin-only in v0.2) Diagnose + repair failing tests. Use /vibe-test:fix in Claude Code.')
+    .description('(plugin-only) Diagnose + repair failing tests. Use /vibe-test:fix in Claude Code.')
     .allowUnknownOption(true)
     .action(() => {
       process.stderr.write(`vibe-test: ${PLUGIN_ONLY_MESSAGE}\n`);

@@ -60,10 +60,13 @@ describe('runtime-flow integration: dev-server path against minimal-spa', () => 
 
       const child = makeFakeChild();
       const fakeSpawn = (() => child) as never;
-      setTimeout(() => {
-        child.stdout.emit('data', '  vite v5.4.0  dev server running\n');
-        child.stdout.emit('data', '  Local:   http://localhost:5173/\n');
-      }, 20);
+      // Print once the probe listens. A fixed delay loses the line on a busy machine.
+      child.stdout.once('newListener', () =>
+        setImmediate(() => {
+          child.stdout.emit('data', '  vite v5.4.0  dev server running\n');
+          child.stdout.emit('data', '  Local:   http://localhost:5173/\n');
+        }),
+      );
 
       const probedPaths: string[] = [];
       const fakeProbe = async (input: { baseUrl: string; path: string; method?: string }) => {

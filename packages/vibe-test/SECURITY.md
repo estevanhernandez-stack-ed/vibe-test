@@ -1,10 +1,10 @@
-# Security — @esthernandez/vibe-test v0.2.0
+# Security — Vibe Test
 
-Status as of 2026-04-18, monorepo root `pnpm audit` pass.
+The audit results below are from 2026-04-18 (v0.2.0).
 
 ## Reporting a vulnerability
 
-Open a GitHub issue at [vibe-plugins/issues](https://github.com/estevanhernandez-stack-ed/vibe-plugins/issues). For sensitive disclosures, email the maintainer listed in `package.json`'s `author` field privately before opening a public issue.
+Open a GitHub issue at [vibe-test/issues](https://github.com/estevanhernandez-stack-ed/vibe-test/issues). For sensitive disclosures, email the maintainer listed in `package.json`'s `author` field privately before opening a public issue.
 
 ## Current audit status
 
@@ -30,13 +30,14 @@ Planned upgrade path: bump to `vitest@^3` + `@vitest/coverage-v8@^3` when v0.3 w
 
 - Full git history scan (`git log --all -p packages/vibe-test/ packages/vibe-test-cli/ | grep -iE "api[_-]?key|password|token|secret"`) on 2026-04-18: **clean**. All matches are detector patterns in source code (e.g., `FIREBASE_API_KEY` in env-var-scanner test fixtures, `verifyFirebaseToken` middleware string matches in scanner tests), not committed credentials.
 - No `.env` files committed. Root + package `.gitignore` cover `.env`, `.env.local`, `.vibe-test/`, `node_modules/`, `dist/`, `*.bak`, `coverage/` (with narrow negations for the `coverage/` source module).
-- `.env.example` intentionally **not** shipped — Vibe Test reads no environment variables. Env-var detection is about the user's app, not ours.
+- `.env.example` intentionally **not** shipped — Vibe Test needs no secrets. Env-var detection is about the user's app, not ours.
 
 ## Supply chain
 
 - `pnpm-lock.yaml` at monorepo root is committed and consistent. Verified via `pnpm install --frozen-lockfile` dry-run.
 - Dependencies pinned via caret ranges in `package.json` + exact resolution in `pnpm-lock.yaml`.
-- No post-install scripts beyond tsup build; `pnpm` honors `--ignore-scripts` cleanly in the shipped package.
+- Both npm packages have a `postinstall` script that prints install help and does nothing else. `--ignore-scripts` is safe.
+- `gate` and `coverage` run `npx --yes c8`, which downloads c8 from npm when it is not installed. vitest projects do not use it.
 
 ## 2FA / npm publish
 

@@ -15,7 +15,7 @@ Vibe-coded apps don't fail because they lack tests — they fail because nobody 
 
 - **Classifies your app by type and maturity tier.** A static site, an SPA, a full-stack app with a database, and a multi-tenant SaaS need different test levels. The classifier reads your routes, components, data models, and integrations, then tells you which levels your app needs — not what's missing for 100% coverage, what's missing for *your* situation.
 - **Generates tests proportional to deployment risk.** Smoke (does it even start?), behavioral (does it do what it should?), edge case (does it survive the unexpected?), and integration (do the pieces fit?) — prioritized by the tier the classifier assigns, so a prototype doesn't get over-tested and a payment API doesn't get under-tested.
-- **Measures coverage honestly — no cherry-picked denominators.** It uses `c8 --all` to count every source file, not just the ones a test happens to touch. A backend that reports 88% but only measures 3 of 43 files is really at ~6%, and Vibe Test says so.
+- **Measures coverage honestly — no cherry-picked denominators.** It counts every source file, not just the ones a test happens to touch: with vitest's own coverage for vitest projects, and `c8 --all` for the rest. A backend that reports 88% but only measures 3 of 43 files is really at ~6%, and Vibe Test says so.
 - **Catches the broken harnesses every other test tool assumes away.** A vitest forks-pool timeout that silently reports a false 0%. A `package.json` script that calls a binary nobody installed. A coverage command quietly scoped to a handful of files. These are detected and remediated as a first-class capability, not a happy accident.
 
 ## How it works
@@ -43,16 +43,17 @@ WeSeeYouAtTheMovies — three real findings reproduced live on the real codebase
 **Canary — track this repo's `main`:**
 
 ```text
-/plugin install vibe-test@estevanhernandez-stack-ed/vibe-test
+/plugin marketplace add estevanhernandez-stack-ed/vibe-test
+/plugin install vibe-test@vibe-test
 ```
 
 **CLI via npm (CI / automation, no plugin needed):**
 
 ```bash
-npm install -g @esthernandez/vibe-test-cli
+npm install -g @esthernandez/vibe-test-cli@latest
 
-vibe-test audit --cwd .   # scan, classify, write the report
-vibe-test gate --ci       # audit + coverage + threshold check; exit 0 pass, 1 breach, 2 tool error
+vibe-test audit                      # scan, classify, write the report
+vibe-test gate --tier public-facing  # exit 0 pass, 1 fail, 2 coverage could not be measured
 ```
 
 ## Development
@@ -61,7 +62,7 @@ vibe-test gate --ci       # audit + coverage + threshold check; exit 0 pass, 1 b
 pnpm install      # installs deps across both packages
 pnpm build        # builds both packages
 pnpm type-check   # runs tsc --noEmit across both
-pnpm test         # runs vitest across both
+pnpm test         # runs vitest across both (build first: the CLI tests use the built engine)
 ```
 
 Requires Node 20+ and pnpm 9+.
@@ -71,11 +72,12 @@ Requires Node 20+ and pnpm 9+.
 The aggregated marketplace (`vibe-plugins`) pins this plugin to a tag. To promote a canary release to stable:
 
 1. Work lands on this repo's `main`.
-2. Tag a release (this plugin uses the `vibe-test-vX.Y.Z` tag form) and push the tag.
-3. Update the `ref` field for `vibe-test` in `vibe-plugins/.claude-plugin/marketplace.json`.
-4. Commit and push the marketplace repo.
+2. If the CLI changed, publish `@esthernandez/vibe-test-cli` to npm. The CI template names its exact version, so npm comes before the tag.
+3. Tag a release (this plugin uses the `vibe-test-vX.Y.Z` tag form) and push the tag.
+4. Update the `ref` field for `vibe-test` in `vibe-plugins/.claude-plugin/marketplace.json`.
+5. Commit and push the marketplace repo.
 
-Stable-channel users see the change after step 4.
+Stable-channel users see the change after step 5.
 
 ## Links
 

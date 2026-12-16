@@ -4,6 +4,23 @@ All notable changes to `@esthernandez/vibe-test` will be documented in this file
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.2] — 2026-12-16 · Coverage you can trust
+
+### Fixed
+
+- **The CI gate works.** The workflow that `/vibe-test:generate` offers runs the Vibe Test CLI, and that CLI scored every project 0.0. CLI 0.3.0 fixes it. The workflow now names that exact version and your audit's tier. It also installs pnpm, which GitHub runners do not have.
+- **vitest projects are measured with vitest.** The skills said to wrap the tests in c8, which reads 0% there.
+- **vitest 4: the proposed fix for an incomplete report works.** vitest 4 ignores `--coverage.all` without an error. The proposal is now `coverage.include`.
+- **A cherry-picked report is never a pass.** The coverage state file carries the real result, and the gate reacts to it at any score.
+- **Single-file components count as source.** `.vue` and `.svelte` files, and source folders named `build`, `out` or `coverage` below the project root, were missing from the count.
+- **Security findings load.** The findings schema matches what vibe-sec writes.
+- **Tier thresholds in the guide match the formula**: 30, 55, 70, 80 and 90.
+- **The skills no longer say that the engine edits your config.** Claude applies the change, after you agree.
+
+### Added
+
+- A listing icon, the MIT license file, and tests in CI on Ubuntu and Windows.
+
 ## [0.4.1] — 2026-10-16
 
 ### Fixed

@@ -8,7 +8,7 @@ Vibe Test reads a vibe-coded application, classifies it by maturity tier and dep
 
 The headline capability is **F2 harness-break detection**: vibe-coded apps routinely have `package.json` test scripts that reference uninstalled binaries, vitest configs with broken pool settings that time out and falsely report 0%, and coverage tools that cherry-pick the denominator (reporting 88% over 3 of 43 files). Vibe Test flags each as a distinct finding class with remediation guidance, separated from test-logic breaks.
 
-Read the full thesis in [`framework.md`](./framework.md) — the 421-line argument for *why* this layer needs to exist and *how* the classification matrix and 5-level testing pyramid are structured.
+Read the full thesis in [`framework.md`](./framework.md) — the argument for *why* this layer needs to exist and *how* the classification matrix and 5-level testing pyramid are structured.
 
 ---
 
@@ -22,7 +22,7 @@ Open **Personal plugins** → click **+** → **Add marketplace** → enter:
 estevanhernandez-stack-ed/vibe-plugins
 ```
 
-Click **Sync**. The marketplace exposes all three Vibe plugins (vibe-cartographer, vibe-doc, vibe-test) — install Vibe Test from the picker. Slash commands `/vibe-test:*` become available in your sessions.
+Click **Sync**. Install Vibe Test from the list. Slash commands `/vibe-test:*` become available in your sessions.
 
 **Claude Code CLI:**
 
@@ -61,7 +61,7 @@ From there:
 
 - `/vibe-test:generate` — retrofits tests for the gaps audit found (confidence-routed: auto ≥0.90 / stage 0.70–0.89 / inline <0.70)
 - `/vibe-test:coverage` — honest-denominator coverage with adaptation prompt for cherry-picked setups
-- `/vibe-test:gate` — CI-safe pass/fail against tier threshold (exit 0/1/2 + GitHub Actions annotations)
+- `/vibe-test:gate` — CI-safe pass/fail against tier threshold (exit 0/1/2 + GitHub Actions annotations). A vitest project needs `@vitest/coverage-v8`
 - `/vibe-test:fix` — diagnose + repair broken tests; catches harness-level breaks via F2
 - `/vibe-test:posture` — read-only ambient summary, ≤40 lines, under 3s
 - `/vibe-test:evolve` — agent-authored proposals based on accumulated friction / wins logs (Pattern #10)
@@ -96,7 +96,7 @@ Vibe Test is built around Pattern #13 (Ecosystem-Aware Composition) — it annou
 | Playwright plugin + Playwright MCP | see [Anthropic docs](https://docs.anthropic.com/en/docs/mcp) | E2E scaffolding; Vibe Test writes deferral stubs rather than native Playwright code |
 | Tessl `analyzing-test-coverage` | Tessl marketplace | Raw coverage parsing; Vibe Test overlays tier interpretation + honest denominator |
 | [`@esthernandez/vibe-doc`](https://github.com/estevanhernandez-stack-ed/Vibe-Doc) | `/plugin install vibe-doc@vibe-plugins` | Co-authors `docs/TESTING.md` when both are present |
-| `@esthernandez/vibe-sec` (coming in v0.2) | `/plugin install vibe-sec@vibe-plugins` | Exchanges `.vibe-test/state/covered-surfaces.json` ↔ `.vibe-sec/state/findings.jsonl` for security-aware generation |
+| [`vibe-sec`](https://github.com/estevanhernandez-stack-ed/Vibe-Sec) | `/plugin install vibe-sec@vibe-plugins` | Exchanges `.vibe-test/state/covered-surfaces.json` ↔ `.vibe-sec/state/findings.jsonl` for security-aware generation |
 
 None of these are required — Vibe Test works fine standalone. When present, the announcement fires at command start so you know which skill is driving which decision.
 
@@ -106,7 +106,7 @@ Anchored registry lives at [`skills/guide/references/plays-well-with.md`](./skil
 
 ## Environment
 
-Vibe Test itself reads **no environment variables**. There is no `.env.example` by design — env-var detection runs against *your* app during `/vibe-test:audit` and `/vibe-test:generate` so we can warn when a test will depend on `FIREBASE_API_KEY` / `STRIPE_PK` / similar, and scaffold the CI stub's `env:` block with placeholders. The plugin itself has no secrets, no external services, no telemetry, no network calls beyond what Claude Code's agent runtime already does.
+Vibe Test needs **no environment variables** and no secrets. The CLI reads the ones that GitHub Actions sets (`GITHUB_ACTIONS`, `GITHUB_STEP_SUMMARY`) and `CI`. Env-var detection runs against *your* app during `/vibe-test:audit` and `/vibe-test:generate` so we can warn when a test will depend on `FIREBASE_API_KEY` / `STRIPE_PK` / similar, and scaffold the CI stub's `env:` block with placeholders. There is no telemetry. The one network call is `npx`, which downloads the CLI or c8 from npm when they are not installed.
 
 ---
 
@@ -139,7 +139,7 @@ Full thesis in [`framework.md`](./framework.md). Product spec in the monorepo `d
 
 ## Links
 
-- **Thesis:** [`framework.md`](./framework.md) — the 421-line argument
+- **Thesis:** [`framework.md`](./framework.md) — the argument
 - **Monorepo:** [`vibe-plugins`](https://github.com/estevanhernandez-stack-ed/vibe-plugins) — sibling plugins (vibe-sec, future @626labs/plugin-core)
 - **Dogfood report:** [`docs/dogfood-wseyatm-v0.2.md`](./docs/dogfood-wseyatm-v0.2.md) — first-patient validation against WeSeeYouAtTheMovies
 - **Changelog:** [`CHANGELOG.md`](./CHANGELOG.md)

@@ -93,11 +93,11 @@ Attach the resulting classification to the ReportObject.
    - Record `coverage_state_source: 'reused'`.
    - Reuse requires only the 1h freshness window. The coverage writer records no commit hash, so there is no HEAD comparison to make.
 2. If absent or stale:
-   - Invoke `runCoverage({framework, cwd, adapterAccepted: <cached decline or null>, actualSourceFiles, c8TestCommand})` with the builder's most recent adapter decision (read from `.vibe-test/state.json.coverage_adapter_declined`). Do NOT prompt for adaptation in gate mode — gate is the decision surface, not the measurement surface. If the adapter has never been proposed, fall back to `c8 --all`.
+   - Invoke `runCoverage({framework, cwd, adapterAccepted: <cached decline or null>, actualSourceFiles, c8TestCommand})` with the builder's most recent adapter decision (read from `.vibe-test/state.json.coverage_adapter_declined`). Do NOT prompt for adaptation in gate mode — gate is the decision surface, not the measurement surface. If the adapter has never been proposed, pass `false`: the helper measures without a config change, with vitest's own coverage for vitest and `c8 --all` for the rest.
    - Parse `per_level` from output (Tessl-deferred if present).
    - Set `denominator_honest` from the run: `false` when `coverage.denominator.is_cherry_picked` is `true`, or when `coverage.denominator.indeterminate` is `true` (the scanner found zero source files).
    - Record `coverage_state_source: 'fresh-run'`.
-3. If coverage fails outright (child process error): exit 2 ("tool error") with a clear message. Do NOT conflate tool errors with threshold breaches.
+3. If coverage could not be measured (`summary` is `null`): exit 2 ("tool error") and quote `c8_result.error`. If `c8_result.tests_failed` is `true`: exit 1 and say that the test command failed, whatever the score. Do NOT conflate tool errors with threshold breaches.
 
 ### Step 3 — Apply weighted-score formula (Ga1)
 

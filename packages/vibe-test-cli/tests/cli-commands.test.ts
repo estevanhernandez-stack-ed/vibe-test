@@ -145,29 +145,22 @@ describe('CLI: gate command (mocked GITHUB_ACTIONS=true)', () => {
   });
 
   it('exits 1 with ::error:: annotations when coverage falls below threshold', async () => {
-    // The fixture has no real test coverage — c8 will return 0% lines, gate fails.
-    // We override the test command to a noop so c8 doesn't actually need vitest installed.
+    // The test command runs nothing, so c8 reports 0% lines and the gate fails.
     const stdout = captureStream(process.stdout);
     const stderr = captureStream(process.stderr);
     try {
       const result = await runGateCommand({
         cwd: tmp,
         ci: true,
-        // node -e exits cleanly with no test runner — c8 will report 0% lines.
         testCommand: 'node -e "process.exit(0)"',
       });
-      // Either exit 1 (low coverage) or exit 2 (tool error from missing test runner).
-      // Both are acceptable outcomes for this fixture; what matters is annotations land.
-      expect([1, 2]).toContain(result.exitCode);
-      // Annotations end up on stderr (error/warning) or stdout (notice).
-      const all = stdout.text + stderr.text;
-      // At minimum a notice OR error annotation should have fired.
-      expect(all).toMatch(/::(error|warning|notice)/);
+      expect(result).toMatchObject({ exitCode: 1, weightedScore: 0 });
+      expect(stdout.text + stderr.text).toMatch(/::error::gate failed: weighted score 0\.0/);
     } finally {
       stdout.restore();
       stderr.restore();
     }
-  });
+  }, 180_000);
 });
 
 describe('CLI: generate / fix plugin-only error', () => {
@@ -176,7 +169,7 @@ describe('CLI: generate / fix plugin-only error', () => {
     try {
       const code = await runCli({ argv: ['node', 'vibe-test', 'generate'] });
       expect(code).toBe(2);
-      expect(stderr.text).toContain('plugin-only in v0.2');
+      expect(stderr.text).toContain('run only in the plugin');
       expect(stderr.text).toContain('/vibe-test:generate');
     } finally {
       stderr.restore();
@@ -188,7 +181,7 @@ describe('CLI: generate / fix plugin-only error', () => {
     try {
       const code = await runCli({ argv: ['node', 'vibe-test', 'fix'] });
       expect(code).toBe(2);
-      expect(stderr.text).toContain('plugin-only in v0.2');
+      expect(stderr.text).toContain('run only in the plugin');
     } finally {
       stderr.restore();
     }
