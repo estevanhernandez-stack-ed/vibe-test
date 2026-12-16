@@ -19,7 +19,7 @@ describe('ci-stub-writer', () => {
   it('with consent: false returns content without writing to disk', async () => {
     const res = await writeCiStub(
       dir,
-      { detectedEnvVars: ['FIREBASE_API_KEY'], packageManager: 'pnpm' },
+      { detectedEnvVars: ['FIREBASE_API_KEY'], packageManager: 'pnpm', tier: 'public-facing' },
       { consent: false },
     );
     expect(res.wrote).toBe(false);
@@ -27,7 +27,9 @@ describe('ci-stub-writer', () => {
       expect(res.reason).toBe('consent-denied');
       expect(res.content).toContain('name: vibe-test-gate');
       expect(res.content).toContain('FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}');
-      expect(res.content).toContain('pnpm install --frozen-lockfile');
+      expect(res.content).toContain('corepack enable pnpm && pnpm install --frozen-lockfile');
+      expect(res.content).toContain('--tier public-facing');
+      expect(res.content).not.toMatch(/\{\{[a-z_]+\}\}/);
       expect(res.content).toContain('# Set real values via repo secrets');
     }
     // No file should have been created.
@@ -47,7 +49,7 @@ describe('ci-stub-writer', () => {
     );
     expect(content).toContain('npm ci');
     expect(content).toContain('API_KEY: ${{ secrets.API_KEY }}');
-    expect(content).toContain('npx @esthernandez/vibe-test-cli gate --ci');
+    expect(content).toMatch(/npx --yes @esthernandez\/vibe-test-cli@\d+\.\d+\.\d+ gate --ci --tier internal\s/);
     expect(content).toContain('# How to adapt for other CI');
   });
 

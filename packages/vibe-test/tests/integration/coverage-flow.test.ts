@@ -149,16 +149,16 @@ describe('coverage flow · integration', () => {
       join(sbx.projectDir, 'package.json'),
       JSON.stringify({
         name: 'test-fixture',
-        scripts: { 'test:coverage': 'vitest run --coverage' },
+        scripts: { 'test:coverage': 'jest --coverage' },
       }),
     );
 
-    // Stub shellOverride so we don't actually shell npx c8.
-    const shellOverride = async (_cmd: string, args: string[]) => {
+    // Stands in for npx c8: writes the report file c8 writes.
+    const runner = async (_cmd: string, args: string[]) => {
       expect(args).toContain('--all');
-      expect(args).toContain('--reporter');
-      return {
-        stdout: JSON.stringify({
+      writeFileSync(
+        join(args[args.indexOf('--reports-dir') + 1]!, 'coverage-summary.json'),
+        JSON.stringify({
           total: {
             lines: { pct: 45.5 },
             statements: { pct: 45.5 },
@@ -168,12 +168,12 @@ describe('coverage flow · integration', () => {
           'src/App.tsx': {},
           'src/components/Greeting.tsx': {},
         }),
-        stderr: '',
-      };
+      );
+      return { exitCode: 0, stdout: '', stderr: '', failure: null };
     };
 
     const result = await runCoverage({
-      framework: 'vitest',
+      framework: 'jest',
       cwd: sbx.projectDir,
       adapterAccepted: false,
       actualSourceFiles: [
@@ -181,8 +181,8 @@ describe('coverage flow · integration', () => {
         'src/components/Greeting.tsx',
         'src/components/BadgeManager.tsx',
       ],
-      c8TestCommand: { command: 'vitest', args: ['run'] },
-      shellOverride,
+      c8TestCommand: { command: 'npm', args: ['test'] },
+      runner,
     });
 
     expect(result.adapter_accepted).toBe(false);

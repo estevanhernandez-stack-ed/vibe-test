@@ -23,6 +23,7 @@ import {
   type ReportObject,
 } from '@esthernandez/vibe-test';
 
+import { version as pluginVersion } from '../../../vibe-test/.claude-plugin/plugin.json';
 import { detectCiContext, emitNotice, emitError, type CiContext } from '../stdout-protocol.js';
 
 export interface AuditCommandOptions {
@@ -74,6 +75,7 @@ export async function runAuditCommand(options: AuditCommandOptions = {}): Promis
   // Build a minimal ReportObject — no findings beyond inventory summary, no SKILL prose.
   const report = reporter.createReportObject({
     command: 'audit',
+    plugin_version: pluginVersion,
     repo_root: cwd,
     scope: options.path ?? null,
   });

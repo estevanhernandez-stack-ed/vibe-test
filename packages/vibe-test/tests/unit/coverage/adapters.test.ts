@@ -26,6 +26,21 @@ describe('vitest-adapter', () => {
     expect(p?.diff).toMatch(/all: true/);
   });
 
+  it('proposes coverage.include for vitest 4, which ignores coverage.all', async () => {
+    const pkg = (script: string) =>
+      writeFileSync(
+        join(dir, 'package.json'),
+        JSON.stringify({ scripts: { 'test:coverage': script }, devDependencies: { vitest: '^4.1.0' } }),
+      );
+    pkg('vitest run --coverage --coverage.all');
+    const p = await proposeVitestCoverageAll(dir);
+    expect(p?.diff).toMatch(/\+ .*--coverage\.include=/);
+    pkg("vitest run --coverage --coverage.include='src/**'");
+    expect((await proposeVitestCoverageAll(dir))?.diff).toMatch(/already adapted/);
+    writeFileSync(join(dir, 'vitest.config.ts'), `export default { test: { coverage: { all: true } } };\n`);
+    expect((await proposeVitestCoverageAll(dir))?.diff).toMatch(/include: \['src/);
+  });
+
   it('returns no-op when coverage.all already set', async () => {
     writeFileSync(
       join(dir, 'vitest.config.ts'),

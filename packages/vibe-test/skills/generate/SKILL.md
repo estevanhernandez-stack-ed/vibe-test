@@ -202,8 +202,8 @@ Import surface: `import { writeTestingMd, appendTestPlanSession } from '@esthern
 3. **Fixtures / factories scaffold.** If any generated test imports from `tests/fixtures/` or `tests/factories/` and the imported module doesn't exist, write a stub with a `// TODO:` comment. Builder fills it in. This is the "smallest useful scaffold" per H3.
 
 4. **CI stub — offer opt-in (H4).** If `.github/workflows/vibe-test-gate.yml` doesn't exist, prompt once:
-   > *"Want me to add a CI stub at `.github/workflows/vibe-test-gate.yml`? It runs `@esthernandez/vibe-test-cli gate --ci` on PRs and block-fails the job when coverage drops below your tier threshold. Opt-in — I won't add it without a yes."*
-   If accepted, invoke `writeCiStub(repoRoot, {framework: inventory.test_frameworks[0], env_vars: uniqueVarNamesAcrossAllGaps, pluginVersion})`. If declined, never ask again in this project — record the decline in `.vibe-test/state.json` so future runs skip the prompt silently.
+   > *"Want me to add a CI stub at `.github/workflows/vibe-test-gate.yml`? It runs `@esthernandez/vibe-test-cli gate --ci` on PRs and fails the job when coverage drops below your tier threshold. Opt-in — I won't add it without a yes."*
+   If accepted, invoke `writeCiStub(repoRoot, {detectedEnvVars: uniqueVarNamesAcrossAllGaps, packageManager, tier: audit.classification.tier}, {consent: true})`. If you write the file from [`ci-stub.yml.template`](../guide/templates/ci-stub.yml.template) yourself, keep the exact CLI version in its `run:` line. For a vitest project without `@vitest/coverage-v8` or `@vitest/coverage-istanbul`, say that the gate needs one, or it exits 2. If declined, never ask again in this project — record the decline in `.vibe-test/state.json` so future runs skip the prompt silently.
 
 ### Step 8 — State writes
 

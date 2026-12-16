@@ -132,11 +132,11 @@ From the inventory you know which test framework is in use. Find the builder's `
 
 Call `runCoverage({framework, cwd, adapterAccepted: null, actualSourceFiles, c8TestCommand})` from `@esthernandez/vibe-test/coverage`. This returns a `Coverage` object containing the proposed adapter diff (`adapter_proposal`). SKILL-side, show the builder the diff and ask:
 
-> *"Your current `test:coverage` command measures only files imported by tests — that's a cherry-picked denominator. Here's a one-line diff that adds `--coverage.all` so every source file ends up in the denominator. Apply? [y/N]"*
+> *"Your current `test:coverage` command measures only files imported by tests — that's a cherry-picked denominator. Here's a one-line diff that adds `--coverage.all` (vitest 4 and later: `--coverage.include`) so every source file ends up in the denominator. Apply? [y/N]"*
 
-If the builder accepts (`y`), re-invoke `runCoverage({..., adapterAccepted: true})` and run the adapted command. If they decline or there's no framework detected, fall back to `c8 --all` via the same helper (it shells `npx c8 --all --reporter json --reporter text <cmd>`). Declining is not failure — log it as `friction_type: "coverage_adapter_refused"` with confidence `medium`.
+If the builder accepts (`y`), apply the diff yourself and run the adapted command. `runCoverage` never edits the project. If they decline or there's no framework detected, call `runCoverage({..., adapterAccepted: false})`, which measures without a config change. vitest projects are measured with vitest's own coverage, set by command-line flags. `c8 --all` reads 0% for vitest, so never wrap vitest in c8. For the rest the helper runs `npx c8 --all --reporter json-summary --reports-dir <temp dir> -- <cmd>` and reads `coverage-summary.json` from that folder. c8 does not print the report to stdout. Declining is not failure — log it as `friction_type: "coverage_adapter_refused"` with confidence `medium`.
 
-If coverage fails outright (child process crashes, command missing), attach a `harness-break` finding with `severity: critical` and continue with a zeroed score — better to report honestly than fake numbers.
+If coverage could not be measured (`summary` is `null`), attach a `harness-break` finding with `severity: critical`, quote `c8_result.error`, and report no coverage score. A zero here is not a measurement. A vitest project needs `@vitest/coverage-v8` or `@vitest/coverage-istanbul`.
 
 #### 5c — Denominator honesty check
 
@@ -203,7 +203,7 @@ Build the `ReportObject` via `createReportObject({command: 'audit', plugin_versi
 - `classification` from Step 4
 - `score` from Step 6
 - `findings` from Steps 8 + 9
-- `actions_taken` — if you ran coverage via adapter-accepted, note *"applied vitest coverage-all adapter"*; if c8 fallback, *"fell back to c8 --all"*
+- `actions_taken` — if you ran coverage via adapter-accepted, note *"applied vitest coverage-all adapter"*; otherwise name the tool in `measured_with`: *"measured with vitest coverage flags"* or *"fell back to c8 --all"*
 - `deferrals` — the Pattern #13 matches from Step 2 (verbatim deferral_contract prose)
 - `handoff_artifacts` — list of files you're about to write in Step 11 (even before the write completes; if a write fails, that's a separate finding)
 - `next_step_hint` — persona-adapted handoff phrasing. Default: *"Run `/vibe-test:generate` when ready to close the top gaps."*

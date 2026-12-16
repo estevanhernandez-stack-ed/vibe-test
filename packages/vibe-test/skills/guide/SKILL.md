@@ -102,11 +102,11 @@ Tier note: a plugin or CLI **distributed through a marketplace or registry ships
 
 | Tier | Score target | Signals |
 |------|--------------|---------|
-| `prototype` | ≥40 | Personal scratch, no deploy target, no secrets, README says "WIP" / "experiment". |
+| `prototype` | ≥30 | Personal scratch, no deploy target, no secrets, README says "WIP" / "experiment". |
 | `internal` | ≥55 | Internal tool, team <10, no external users, deployed but auth-gated. |
 | `public-facing` | ≥70 | Public URL, organic users, no PII beyond basic. |
-| `customer-facing-saas` | ≥85 | Paid users, billing, uptime commitments. |
-| `regulated` | ≥95 | HIPAA / SOC2 / financial / healthcare / government. |
+| `customer-facing-saas` | ≥80 | Paid users, billing, uptime commitments. |
+| `regulated` | ≥90 | HIPAA / SOC2 / financial / healthcare / government. |
 
 ### Context modifiers
 

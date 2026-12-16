@@ -3,17 +3,17 @@
  *
  * Exit codes per spec Component Areas > Gate:
  *   0 — pass (weighted score ≥ tier threshold, no harness breaks)
- *   1 — threshold breach, or a cherry-picked or indeterminate coverage
- *       denominator at any score (real failure to investigate)
- *   2 — tool error (config / spawn / parse — not a real test failure)
+ *   1 — threshold breach, a failed test command, or a cherry-picked or
+ *       indeterminate coverage denominator at any score (real failure to
+ *       investigate)
+ *   2 — tool error: coverage could not be measured, so there is no verdict
  *
  * In CI mode (`GITHUB_ACTIONS=true` OR `--ci`):
  *   - emits `::error::` / `::warning::` / `::notice::` annotations
  *   - appends a markdown summary block to `$GITHUB_STEP_SUMMARY` when set
  */
 
-import { promises as fs } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 
 import { coverage as coverageMod, scanner } from '@esthernandez/vibe-test';
 
@@ -24,6 +24,7 @@ import {
   emitWarning,
   appendStepSummary,
 } from '../stdout-protocol.js';
+import { measureProject, outputTail } from './measure.js';
 
 export interface GateCommandOptions {
   cwd?: string;
@@ -56,18 +57,9 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     return { exitCode: 2, passed: false, weightedScore: null, threshold: null };
   }
 
-  const testCmd = options.testCommand ?? 'npm';
-  const testArgs = options.testCommand ? [] : ['test'];
-
   let coverageResult;
   try {
-    coverageResult = await coverageMod.runCoverage({
-      framework: 'c8-standalone',
-      cwd,
-      adapterAccepted: false,
-      actualSourceFiles: inventory.scanned_files,
-      c8TestCommand: { command: testCmd, args: testArgs },
-    });
+    coverageResult = await measureProject(cwd, inventory, options.testCommand);
   } catch (err) {
     emitError(
       `gate: coverage step failed (treating as tool-error, exit 2): ${err instanceof Error ? err.message : String(err)}`,
@@ -75,6 +67,19 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     );
     return { exitCode: 2, passed: false, weightedScore: null, threshold: null };
   }
+
+  // No report means no verdict. A score of 0 here would look like a real result.
+  if (!coverageResult.summary) {
+    const reason = coverageResult.c8_result?.error ?? 'nothing was measured';
+    emitError(`gate: coverage could not be measured: ${reason}`, ctx);
+    process.stderr.write(`${outputTail(coverageResult)}\n`);
+    await appendStepSummary(
+      `## Vibe Test gate — NO VERDICT\n\nCoverage could not be measured: ${reason}\n`,
+      ctx,
+    );
+    return { exitCode: 2, passed: false, weightedScore: null, threshold: null };
+  }
+  const testsFailed = coverageResult.c8_result?.tests_failed === true;
 
   // Harness-break detection — a cherry-picked denominator fails the gate below,
   // whatever the score.
@@ -86,7 +91,7 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     );
   }
 
-  const linesPct = coverageResult.summary?.lines ?? 0;
+  const linesPct = coverageResult.summary.lines;
   const score = coverageMod.scoreFromCoverage({
     perLevel: {
       smoke: linesPct,
@@ -107,7 +112,7 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
 
   // Zero source files found: the denominator is indeterminate, not honest.
   const indeterminate = coverageResult.denominator.indeterminate === true;
-  const passed = score.passes && !cherryPicked && !indeterminate;
+  const passed = score.passes && !cherryPicked && !indeterminate && !testsFailed;
   const exitCode = passed ? 0 : 1;
 
   // Step summary (markdown for CI-side visibility).
@@ -118,6 +123,7 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     `- weighted score: \`${score.score.toFixed(1)}\``,
     `- threshold: \`${score.threshold}\``,
     `- lines covered: \`${linesPct.toFixed(2)}%\``,
+    `- test command: \`${testsFailed ? 'failed' : 'passed'}\``,
     `- cherry-picked denominator: \`${coverageResult.denominator.is_cherry_picked}\``,
     '',
   ].join('\n');
@@ -129,6 +135,13 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
       ctx,
     );
   } else {
+    if (testsFailed) {
+      emitError(
+        'gate failed: the test command exited with an error (failing tests, or a coverage threshold of its own)',
+        ctx,
+      );
+      process.stderr.write(`${outputTail(coverageResult)}\n`);
+    }
     if (cherryPicked) {
       emitError(
         `gate failed: coverage denominator cherry-picked — ${coverageResult.denominator.reported_files} reported vs ${coverageResult.denominator.actual_source_files} source files; weighted score ${score.score.toFixed(1)} is not trusted`,
@@ -156,8 +169,13 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
     );
     if (cherryPicked) {
       process.stdout.write(
-        `Coverage denominator is cherry-picked: the coverage report measured ${coverageResult.denominator.reported_files} file(s) against ${coverageResult.denominator.actual_source_files} source file(s). The gate fails until every source file is in the denominator.\n`,
+        `Coverage denominator is cherry-picked: the coverage report measured ${coverageResult.denominator.reported_files} file(s) against ${coverageResult.denominator.actual_source_files} source file(s). The gate fails until every source file is in the denominator. Check the project's own coverage \`exclude\` setting.\n`,
       );
+      const missing = coverageResult.denominator.missing_files;
+      for (const file of missing.slice(0, 10)) {
+        process.stdout.write(`  missing: ${relative(cwd, file)}\n`);
+      }
+      if (missing.length > 10) process.stdout.write(`  and ${missing.length - 10} more\n`);
     }
     if (indeterminate) {
       process.stdout.write(
@@ -170,9 +188,6 @@ export async function runGateCommand(options: GateCommandOptions = {}): Promise<
       );
     }
   }
-
-  // Avoid an unused-import warning.
-  void fs;
 
   return { exitCode, passed, weightedScore: score.score, threshold: score.threshold };
 }

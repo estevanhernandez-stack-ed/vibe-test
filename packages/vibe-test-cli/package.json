@@ -1,6 +1,6 @@
 {
   "name": "@esthernandez/vibe-test-cli",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "description": "CLI wrapper for @esthernandez/vibe-test — headless audit/coverage/gate/posture for CI pipelines.",
   "author": "626Labs LLC",
   "license": "MIT",
@@ -23,7 +23,8 @@
     "postinstall": "node scripts/postinstall.js",
     "build": "tsup",
     "type-check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm --dir ../.. build && pnpm test"
   },
   "devDependencies": {
     "@esthernandez/vibe-test": "workspace:*",

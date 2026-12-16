@@ -14,6 +14,7 @@ import { promises as fs } from 'node:fs';
 import { join, dirname } from 'node:path';
 
 import { atomicWrite } from '../state/atomic-write.js';
+import type { Tier } from '../state/project-state.js';
 import { loadTemplate, substitute } from './template-loader.js';
 
 export interface CiStubPayload {
@@ -21,10 +22,12 @@ export interface CiStubPayload {
   detectedEnvVars: string[];
   /**
    * Install command for the project. The writer picks a sensible default
-   * based on a `packageManager` hint: `pnpm install --frozen-lockfile` for
-   * pnpm, `npm ci` for npm (default), `yarn install --frozen-lockfile` for yarn.
+   * based on a `packageManager` hint: `corepack enable pnpm && pnpm install
+   * --frozen-lockfile` for pnpm (GitHub runners have no pnpm), `npm ci` for npm (default), `yarn install --frozen-lockfile` for yarn.
    */
   packageManager?: 'npm' | 'pnpm' | 'yarn';
+  /** Tier from the audit. The CLI's own default is `internal`. */
+  tier?: Tier;
 }
 
 export type CiStubWriteResult =
@@ -82,13 +85,14 @@ export async function renderCiStub(payload: CiStubPayload): Promise<string> {
   return substitute(template, {
     install_step: installStep,
     env_vars: envBlock,
+    tier: payload.tier ?? 'internal',
   });
 }
 
 function renderInstallStep(pm: 'npm' | 'pnpm' | 'yarn'): string {
   switch (pm) {
     case 'pnpm':
-      return 'pnpm install --frozen-lockfile';
+      return 'corepack enable pnpm && pnpm install --frozen-lockfile';
     case 'yarn':
       return 'yarn install --frozen-lockfile';
     case 'npm':

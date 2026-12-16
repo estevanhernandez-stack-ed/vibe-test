@@ -42,7 +42,7 @@ Detect framework → propose adaptation diff → apply on opt-in or fall back to
 
 Import surface (all existing `src/` modules — no new TypeScript introduced):
 
-- **`src/coverage/runCoverage`** — orchestrates adapter proposal → adapter apply or c8 fallback → denominator-honesty check.
+- **`src/coverage/runCoverage`** — returns the adapter proposal, measures (vitest's own coverage for vitest, c8 for the rest), then runs the denominator-honesty check.
 - **`src/coverage/computeWeightedScore` / `TIER_THRESHOLDS` / `LEVEL_WEIGHTS`** — the locked formula.
 - **`src/coverage/checkDenominator`** — cherry-picked denominator detection.
 - **`src/coverage/proposeVitestCoverageAll` / `proposeJestCollectCoverageFrom`** — framework-specific proposals (exposed for direct use when coverage needs to show the diff separately from running).
@@ -70,7 +70,7 @@ Run the blocking prereq described above. If the check fails, render a gentle blo
 
 Parse [`../guide/references/plays-well-with.md`](../guide/references/plays-well-with.md) via `loadAnchoredRegistry()`. Filter to entries whose `applies_to` includes `coverage`.
 
-- **`tessl:analyzing-test-coverage`** — announce verbatim when present: *"Tessl's coverage skill owns raw coverage parsing — I'll defer the numbers to it and overlay tier-appropriate interpretation on top. You'll see the same per-level breakdown either way."* In practice, when Tessl is present: Vibe Test still runs the adapter / c8 fallback (we need the denominator-honesty check), but parsing the JSON reporter output is deferred — Tessl's output becomes the `per_level` source rather than our `parseC8Json()` fallback.
+- **`tessl:analyzing-test-coverage`** — announce verbatim when present: *"Tessl's coverage skill owns raw coverage parsing — I'll defer the numbers to it and overlay tier-appropriate interpretation on top. You'll see the same per-level breakdown either way."* In practice, when Tessl is present: Vibe Test still runs the adapter / c8 fallback (we need the denominator-honesty check), but parsing the JSON reporter output is deferred — Tessl's output becomes the `per_level` source rather than our `parseJsonSummary()` fallback.
 
 Surface at most ONE anchored complement announcement per invocation. Dynamic discovery is capped at one additional suggestion per the guide's heuristic table.
 
@@ -87,7 +87,7 @@ Surface at most ONE anchored complement announcement per invocation. Dynamic dis
 
 ### Step 4 — Propose adaptation (never silent modification)
 
-Call `runCoverage({framework, cwd, adapterAccepted: null, actualSourceFiles, c8TestCommand})`. With `adapterAccepted: null`, the helper returns the `adapter_proposal` (diff string + target file) but does not mutate anything and does not run c8 either.
+Call `proposeVitestCoverageAll(cwd)` or `proposeJestCollectCoverageFrom(cwd)`. Each returns the proposal (diff string + target file). It changes nothing and runs nothing. For vitest 4 and later the diff sets `coverage.include`, because vitest 4 ignores `coverage.all`.
 
 **Adaptation-prompt UX (C1 — the flagship):**
 
@@ -103,11 +103,11 @@ Render the diff to the builder with tier-appropriate framing:
   > *"Adapter diff for honest denominator: `<diff block>`. [y/N]. Fallback: c8 --all."*
 
 **Apply path:**
-- Builder says `y` → re-invoke `runCoverage({..., adapterAccepted: true})`. The helper applies the proposal (mutating the target file atomically) and runs the adapted command via `c8TestCommand` or falls through to `c8 --all`.
-- Builder says `n` → re-invoke `runCoverage({..., adapterAccepted: false})`. The helper falls through to `c8 --all` shelling `npx c8 --all --reporter json --reporter text <cmd>`. **Announce the extra run in the banner**: *"Declined adaptation — falling back to c8 --all for this run. The adapter diff is still available if you want to apply it later."*
+- Builder says `y` → apply the diff to the target file yourself, then run the adapted coverage command. `runCoverage` never edits the project.
+- Builder says `n` → invoke `runCoverage({..., adapterAccepted: false})`. It measures without a config change. vitest projects are measured with vitest's own coverage, set by command-line flags. `c8 --all` reads 0% for vitest, so never wrap vitest in c8. For every other runner the helper runs `npx c8 --all --reporter json-summary --reports-dir <temp dir> -- <cmd>` and reads `coverage-summary.json` from that folder. c8 does not print the report to stdout. **Announce the run in the banner**: *"Declined adaptation — measuring with {vitest coverage flags | c8 --all} for this run. The adapter diff is still available if you want to apply it later."*
 - Log `friction_type: "coverage_adapter_refused"` at confidence `medium` when builder declines. Cache the decline in `.vibe-test/state.json.coverage_adapter_declined = true` so future runs skip the prompt silently (builder can clear by removing the key).
 
-If coverage fails outright (child process crashes, command missing): attach a `harness-break` finding with `severity: critical` to the ReportObject and continue with a zeroed score — better to report honestly than fake numbers. Point the builder at `/vibe-test:fix` for the repair.
+If coverage could not be measured (`summary` is `null`): attach a `harness-break` finding with `severity: critical` to the ReportObject, quote `c8_result.error`, and report no score. A zero here is not a measurement. A vitest project without `@vitest/coverage-v8` or `@vitest/coverage-istanbul` is the usual cause: name the package to install. Point the builder at `/vibe-test:fix` for the repair. When `c8_result.tests_failed` is `true`, the numbers exist but the test command failed: say both.
 
 ### Step 5 — Denominator honesty check (C1 — enforcement)
 

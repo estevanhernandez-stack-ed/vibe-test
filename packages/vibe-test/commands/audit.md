@@ -15,7 +15,7 @@ Read `skills/audit/SKILL.md` and follow it end to end. The audit:
    - App type via deterministic rule match (`classifyAppType`).
    - Tier via fuzzy reasoning — SKILL prose, may prompt the builder for disambiguation.
    - Context modifiers via deterministic helper (`classifyModifiers`).
-4. Runs honest-denominator coverage with adaptation-prompt UX (never silent modification); falls back to `c8 --all`.
+4. Runs honest-denominator coverage with adaptation-prompt UX (never silent modification); on a decline, measures without a config change (vitest's own coverage for vitest, `c8 --all` for the rest).
 5. Identifies gaps per test level, ordered by severity × effort, with rationales tied back to classification.
 6. Surfaces three harness-level finding types when detected: broken_test_runner, missing_test_binary, cherry_picked_denominator.
 7. Handles mixed-stack repos (story A8) by classifying each portion separately and degrading confidence 0.9 → 0.6.

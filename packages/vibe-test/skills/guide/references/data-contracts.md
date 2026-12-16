@@ -241,7 +241,7 @@ Shared bus; Pattern #11 namespace isolation. Vibe Test only writes under `plugin
 ### `<project>/.github/workflows/vibe-test-gate.yml` (opt-in)
 
 **Who writes:** `src/handoff/ci-stub-writer.ts` only after a once-per-project opt-in prompt.
-**Content:** Node setup → `pnpm install` → `npx @esthernandez/vibe-test-cli gate --ci`.
+**Content:** Node setup → install with the project's package manager → `npx --yes @esthernandez/vibe-test-cli@<exact version> gate --ci --tier <audit tier>`.
 **Env placeholders:** any project env vars go in an explicit `env:` block with a comment pointing to repo secrets.
 
 ## Inputs Vibe Test reads but never writes
