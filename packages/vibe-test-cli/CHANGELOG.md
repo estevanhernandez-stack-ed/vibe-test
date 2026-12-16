@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Build output no longer counts as source.** A `dist/` folder at the project root lowered the score.
 - **`--test-command` accepts arguments.** `--test-command "npm run unit"` was read as one program name.
 - **`--version` and audit reports** print the real version. Both said 0.2.0.
+- **Bundled dependencies are up to date** within their version ranges. `pnpm audit` reported 47 advisories for the old set and reports 4 moderate ones now.
 
 ### Changed
 
